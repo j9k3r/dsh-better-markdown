@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import MarkdownRender, { MarkdownCodeBlockNode } from 'markstream-react'
 import type { NodeComponentProps } from 'markstream-react'
 import type { CodeBlockNode, ImageNode, InlineCodeNode, LinkNode } from 'stream-markdown-parser'
-import { DisclosureRow, IconThinkOutline14, JsonBlock } from '@deepseek-ai/dsh-client-ui-primitives'
+import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
+import { DisclosureRow, JsonBlock } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { MarkdownFileMentions } from '@deepseek-ai/dsh-client-ui-primitives'
 import { ImageGallery } from '@deepseek-ai/dsh-client-ui-attachment'
 import type { ImageLoader } from '@deepseek-ai/dsh-client-ui-attachment'
@@ -14,6 +15,10 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import { SHIKI_LANGUAGES } from './shiki.ts'
 
 const CUSTOM_COMPONENT_SCOPE = 'dsh-better-markdown'
+
+// Harness 0.2 uses the regular icon name; 0.1 exposes the size-specific name.
+const ThinkIcon = ('IconThinkOutlineRegular' in primitives
+  ? primitives.IconThinkOutlineRegular : primitives.IconThinkOutline14) as typeof primitives.IconThinkOutline14
 
 function isFileMentions(value: unknown): value is MarkdownFileMentions {
   return typeof value === 'object' && value !== null && 'resolve' in value
@@ -204,7 +209,7 @@ function ReasoningRow({ text, running, t }: {
         leadingClassName="dsh-better-markdown__reasoning-leading"
         titleClassName="dsh-better-markdown__reasoning-title"
         chevronClassName="dsh-better-markdown__reasoning-chevron"
-        icon={<IconThinkOutline14 size={14} />}
+        icon={<ThinkIcon size={14} />}
         title="Think"
         open={expanded}
         expandable
@@ -304,9 +309,10 @@ function BetterAssistantMarkdown({ blocks, streaming, interrupted, loadImage, me
 }
 
 /** Streaming, settled, and interrupted assistant states rendered through Markstream. */
-export const BetterAssistantNodeView = memo(function BetterAssistantNodeView({
-  node, useTurnData, openFile, loadImage, fileMentions, t,
-}: ChatNodeViewProps<'assistant-step'>) {
+type AssistantViewProps = ChatNodeViewProps<'assistant-step'> & { groupPart?: string }
+export const BetterAssistantNodeView: React.NamedExoticComponent<AssistantViewProps> = memo(function BetterAssistantNodeView({
+  node, useTurnData, openFile, loadImage, fileMentions, t, groupPart,
+}: AssistantViewProps) {
   const data = node.data
   const turn = node.location.kind === 'turn' || node.location.kind === 'step'
     ? node.location.turn
@@ -318,12 +324,13 @@ export const BetterAssistantNodeView = memo(function BetterAssistantNodeView({
     return { turn, seq: data.finalNode.seq, openFile }
   }, [data.finalNode, openFile, tail, turn])
   const mentions = useMemo(
-    () => owner === undefined ? undefined : fileMentions(owner),
+    () => owner === undefined || typeof fileMentions !== 'function' ? undefined : fileMentions(owner),
     [fileMentions, owner],
   )
   return (
     <BetterAssistantMarkdown
-      blocks={data.blocks}
+      blocks={groupPart === 'reasoning' ? data.blocks.filter(block => block.kind === 'reasoning')
+        : groupPart === 'response' ? data.blocks.filter(block => block.kind !== 'reasoning') : data.blocks}
       streaming={data.status === 'running'}
       interrupted={data.status === 'interrupted'}
       loadImage={loadImage}
