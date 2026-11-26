@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { removeCustomComponents } from 'markstream-react'
 import { apply } from '../src/client/index.ts'
-import { MarkstreamMarkdown } from '../src/client/renderer.tsx'
+import { BetterAssistantNodeView, MarkstreamMarkdown } from '../src/client/renderer.tsx'
 
 function mountPlugin() {
   const register = vi.fn(() => () => {})
@@ -38,6 +38,24 @@ describe('browser plugin', () => {
       priority: -100,
     }), expect.objectContaining({ type: expect.any(Function) }))
     plugin.dispose()
+  })
+
+  it('renders a closed rc.5 reply without a file-mention provider', () => {
+    const props = {
+      node: {
+        location: { kind: 'turn', turn: { status: 'closed' } },
+        data: { finalNode: { seq: 2 }, status: 'settled', blocks: [
+          { kind: 'reasoning', text: 'internal reasoning' },
+          { kind: 'text', text: '**Closed reply**' },
+        ] },
+      },
+      useTurnData: () => ({ closing: { finalNode: { seq: 2 } } }),
+      t: (key: string) => key,
+      groupPart: 'response',
+    }
+    const view = render(<BetterAssistantNodeView {...props as unknown as React.ComponentProps<typeof BetterAssistantNodeView>} />)
+    expect(view.getByText('Closed reply').closest('strong')).not.toBeNull()
+    expect(view.queryByText('internal reasoning')).toBeNull()
   })
 
   it('renders streamed Markdown through markstream-react', () => {
